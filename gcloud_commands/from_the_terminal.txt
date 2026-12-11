@@ -1,0 +1,71 @@
+From your repo's root, create temporary shell variables to use in the gcloud setup commands.
+
+
+```
+GCP_PROJECT_ID="$(gcloud config get-value project)"
+GCP_SERVICE_ACCOUNT_EMAIL="cloud-run-deployer@${GCP_PROJECT_ID}.iam.gserviceaccount.com"
+GITHUB_REPO="$(git remote get-url origin | sed -E 's#.*github.com[:/]##; s#\.git$##')"
+
+echo "
+GCP Project:         ${GCP_PROJECT_ID}
+GCP Service Account: ${GCP_SERVICE_ACCOUNT_EMAIL}
+GitHub Repo:         ${GITHUB_REPO}
+"
+```
+# Next
+
+Create a workload identity pool.
+
+```
+gcloud iam workload-identity-pools create "github" \
+  --location="global" \
+  --display-name="GitHub Actions Pool"
+```
+
+# next
+Create a provider for GitHub in the workload identity pool. This maps claims in the GitHub OIDC token to attributes we can refer to in IAM restrictions. The attribute condition used here only accepts tokens from workflows run in your GitHub repo.
+
+The issuer URL identifies GitHub's OIDC provider. If you're curious, you can see the public keys used to verify GitHub's OIDC tokens.
+
+
+```
+  gcloud iam workload-identity-pools providers create-oidc "my-repo" \
+  --location="global" \
+  --workload-identity-pool="github" \
+  --display-name="My GitHub repo Provider" \
+  --attribute-mapping="google.subject=assertion.sub,attribute.repository=assertion.repository" \
+  --attribute-condition="assertion.repository == '${GITHUB_REPO}'" \
+  --issuer-uri="https://token.actions.githubusercontent.com"
+```
+
+# Next
+
+Save the full ID of the workload identity pool in a temporary environment variable.
+
+```
+export WORKLOAD_IDENTITY_POOL="$(
+  gcloud iam workload-identity-pools describe "github" \
+    --location="global" \
+    --format="value(name)"
+)"
+```
+
+# Next
+Allow identities from your GitHub repo in the workload identity pool to impersonate the "Cloud Run Deployer" service account. The member of the IAM policy binding is a principalSet that matches workload identities with a specific attribute value. Here, it matches identities in the new pool whose attribute.repository value is your GitHub repo. This is why we configured an attribute mapping in the workload identity provider.
+
+```
+gcloud iam service-accounts add-iam-policy-binding \
+  ${GCP_SERVICE_ACCOUNT_EMAIL} \
+  --role=roles/iam.workloadIdentityUser \
+  --member="principalSet://iam.googleapis.com/${WORKLOAD_IDENTITY_POOL}/attribute.repository/${GITHUB_REPO}"
+```
+
+Find the full ID of the Workload Identity Provider. You will need this to configure the auth GitHub action.
+
+```
+gcloud iam workload-identity-pools providers describe "my-repo" \
+  --location="global" \
+  --workload-identity-pool="github" \
+  --format="value(name)"
+```
+
