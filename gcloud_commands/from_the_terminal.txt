@@ -60,3 +60,12 @@ gcloud iam service-accounts add-iam-policy-binding \
   --member="principalSet://iam.googleapis.com/${WORKLOAD_IDENTITY_POOL}/attribute.repository/${GITHUB_REPO}"
 ```
 
+Find the full ID of the Workload Identity Provider. You will need this to configure the auth GitHub action.
+
+```
+gcloud iam workload-identity-pools providers describe "my-repo" \
+  --location="global" \
+  --workload-identity-pool="github" \
+  --format="value(name)"
+```
+
