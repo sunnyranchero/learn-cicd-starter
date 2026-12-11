@@ -1,0 +1,7 @@
+1–2. Create Service Account: Create the GCP identity ("Cloud Run Deployer") that GitHub will impersonate and give it deployment permissions.
+3–5. Enable APIs: Turn on the required Google Cloud APIs for IAM, credentials, and token exchange.
+6. Set Shell Variables: Store your project ID, service account email, and GitHub repo name in variables for the next commands.
+7. Create Identity Pool: Create a group in GCP named github to hold external GitHub identities.
+8. Create Identity Provider: Connect the pool to GitHub’s OIDC service and restrict access strictly to your specific repository.
+9. Save Pool ID: Store the full GCP identifier of the new identity pool in an environment variable.
+10. Bind IAM Policy: Grant identities from your specific GitHub repository permission to impersonate the "Cloud Run Deployer" service account.
